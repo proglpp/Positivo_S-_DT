@@ -60,11 +60,93 @@ A API ficará disponível em:
 npm start
 ```
 
-#### 6. Rodar testes (quando existirem na pasta `src/tests`)
+#### 6. Rodar testes
+
+Para executar **toda a suíte de testes** (unitários e de integração):
 
 ```bash
 npm test
 ```
+
+O Jest está configurado para buscar arquivos `*.test.js` dentro de `src/tests`.
+
+##### O que cada arquivo de teste cobre
+
+- **`src/tests/client.service.test.js`**  
+  - Testa a **camada de serviço** (`client.service.js`) com o repositório mockado.
+  - Casos cobertos:
+    - Criação de cliente com dados válidos (`createClientService`) retornando objeto com `_id`.
+    - Erros de validação (status `400`) quando name/email/document são inválidos.
+    - Listagem de clientes (`listClientsService`) retornando array.
+    - Busca de cliente existente por ID (`getClientByIdService`).
+    - Erro `404` quando o cliente não existe.
+    - Atualização completa com PUT (`updateClientPutService`) em cenário de sucesso.
+    - Erros de validação no PUT (status `400`).
+    - Erro `404` no PUT quando o cliente não existe.
+    - Atualização parcial com PATCH (`updateClientPatchService`) em cenário de sucesso.
+    - Erro de validação quando o PATCH está vazio (status `400`).
+    - Erro `404` no PATCH quando o cliente não existe.
+    - Remoção de cliente (`deleteClientService`) em cenário de sucesso.
+    - Erro `404` ao tentar remover cliente inexistente.
+
+- **`src/tests/client.controller.test.js`**  
+  - Testa a **camada de controller** (`client.controller.js`) com os serviços mockados.
+  - Verifica:
+    - `createClientHandler`: envia `201` e corpo JSON com o cliente criado, sem chamar `next` em sucesso.
+    - `listClientsHandler`: retorna lista de clientes e não chama `next` em sucesso.
+    - `getClientByIdHandler`: retorna o cliente correto.
+    - `updateClientPutHandler`: retorna cliente atualizado para PUT.
+    - `updateClientPatchHandler`: retorna cliente atualizado para PATCH.
+    - `deleteClientHandler`: envia status `204` e `send()` em sucesso.
+    - Que `next(error)` é chamado quando o serviço lança erro (fluxo de erro do controller).
+
+- **`src/tests/client.routes.test.js`**  
+  - Testa as **rotas HTTP** definidas em `client.routes.js`, usando o `app` real e `supertest`, com os serviços mockados.
+  - Casos cobertos:
+    - `POST /clients` retornando `201` e corpo com o cliente criado.
+    - `POST /clients` retornando `400` quando o serviço lança erro de validação (`statusCode = 400`).
+    - `GET /clients` retornando lista de clientes com `200`.
+    - `GET /clients/:id` retornando cliente existente.
+    - `GET /clients/:id` retornando `404` quando o serviço lança erro de “Client not found”.
+    - `DELETE /clients/:id` retornando `204` em sucesso.
+
+- **`src/tests/client.repository.test.js`**  
+  - Testa a **camada de repositório** (`client.repository.js`) com o model `Client` mockado.
+  - Verifica se:
+    - `createClient` chama `Client.create` e retorna objeto plano com `_id`.
+    - `findAllClients` chama `Client.find().lean()` e retorna array.
+    - `findClientById` chama `Client.findById().lean()` com o ID correto.
+    - `updateClientById` chama `Client.findByIdAndUpdate().lean()` com os parâmetros e opções (`overwrite`, `new`, `runValidators`).
+    - `deleteClientById` chama `Client.findByIdAndDelete().lean()` com o ID correto.
+
+- **`src/tests/database.config.test.js`**  
+  - Testa a função `connectDatabase` de `src/config/database.js`.
+  - Usa mocks de `mongoose.connect` e do `logger`.
+  - Casos:
+    - Conexão bem-sucedida: verifica chamada de `mongoose.connect` com `autoIndex: true` e log de sucesso (`logger.info`).
+    - Falha na conexão: `mongoose.connect` rejeita e o teste verifica:
+      - que a exceção é relançada,
+      - que `logger.error` é chamado com mensagem `"Erro ao conectar ao MongoDB"` e detalhe do erro.
+
+- **`src/tests/swagger.config.test.js`**  
+  - Garante que a configuração de Swagger (`src/config/swagger.js`) está correta.
+  - Verifica:
+    - Versão OpenAPI `3.0.0`.
+    - `info` com título e versão esperados.
+    - Presença do servidor local `http://localhost:3000`.
+    - Existência dos schemas `ClientInput`, `ClientPatchInput` e `Client` em `components.schemas`.
+
+- **`src/tests/error-handler.test.js`**  
+  - Testa o middleware de erro global (`src/middleware/error-handler.js`) usando uma aplicação Express mínima.
+  - Casos:
+    - Quando uma rota lança um `Error` sem `statusCode`, o middleware responde com `500` e mensagem da exceção.
+    - Quando o erro possui `statusCode = 400` e `details`, o middleware responde com `400`, inclui `message` e `details`, e registra log via `logger.error`.
+
+- **`src/tests/logger.test.js`**  
+  - Testa o utilitário de logs (`src/utils/logger.js`).
+  - Verifica que:
+    - O objeto exportado possui métodos `info` e `error`.
+    - Chamar `logger.info` e `logger.error` com um objeto de log não lança exceções (logger é seguro de usar em qualquer ponto da aplicação).
 
 ---
 
